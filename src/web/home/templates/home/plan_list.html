@@ -1,0 +1,62 @@
+{% extends 'home/base.html' %}
+
+{% block title %}Lista de Planos - GeoPhotos{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-diagram-3-fill"></i> Planos Georreferenciados</h2>
+        <a href="{% url 'upload_plan' %}" class="btn btn-success">
+            <i class="bi bi-plus-circle"></i> Subir Nuevo Plano
+        </a>
+    </div>
+
+    {% if plans %}
+    <div class="row">
+        {% for plan in plans %}
+        <div class="col-md-6 col-lg-4 mb-4">
+            <div class="card card-hover h-100 shadow">
+                <img src="{{ plan.image.url }}" class="card-img-top" alt="{{ plan.name }}" 
+                     style="height: 200px; object-fit: contain; background-color: #f8f9fa;">
+                <div class="card-body">
+                    <h5 class="card-title">{{ plan.name }}</h5>
+                    <p class="card-text">
+                        <small class="text-muted">
+                            <i class="bi bi-calendar"></i> Creado: {{ plan.created_at|date:"d/m/Y H:i" }}<br>
+                            <i class="bi bi-clock"></i> Actualizado: {{ plan.updated_at|date:"d/m/Y H:i" }}
+                        </small>
+                    </p>
+                    
+                    <div class="mb-2">
+                        <small class="text-muted">Coordenadas:</small><br>
+                        <small>
+                            V1: {{ plan.vertex1_lat|floatformat:4 }}, {{ plan.vertex1_lon|floatformat:4 }}<br>
+                            V2: {{ plan.vertex2_lat|floatformat:4 }}, {{ plan.vertex2_lon|floatformat:4 }}<br>
+                            V3: {{ plan.vertex3_lat|floatformat:4 }}, {{ plan.vertex3_lon|floatformat:4 }}<br>
+                            V4: {{ plan.vertex4_lat|floatformat:4 }}, {{ plan.vertex4_lon|floatformat:4 }}
+                        </small>
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent">
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'georeference_plan' plan.pk %}" class="btn btn-sm btn-primary">
+                            <i class="bi bi-geo-fill"></i> Re-georreferenciar
+                        </a>
+                        <a href="{% url 'map' %}" class="btn btn-sm btn-success">
+                            <i class="bi bi-map"></i> Ver en Mapa
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="alert alert-info text-center">
+        <i class="bi bi-info-circle-fill"></i>
+        <strong>No hay planos georreferenciados.</strong> 
+        <a href="{% url 'upload_plan' %}">Sube tu primer plano</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

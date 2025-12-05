@@ -1,0 +1,220 @@
+{% extends 'home/base.html' %}
+
+{% block title %}Seleccionar Ubicación - {{ plan.name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    #map {
+        height: calc(100vh - 250px);
+        min-height: 500px;
+        width: 100%;
+    }
+    .instructions-panel {
+        position: fixed;
+        top: 80px;
+        right: 20px;
+        z-index: 1000;
+        max-width: 350px;
+    }
+    .preview-image {
+        max-width: 100%;
+        max-height: 150px;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid my-4">
+    <!-- Panel de Instrucciones -->
+    <div class="instructions-panel">
+        <div class="card shadow-lg">
+            <div class="card-header bg-primary text-white">
+                <h6 class="mb-0">
+                    <i class="bi bi-info-circle-fill"></i> Paso 1: Ubicación Preliminar
+                </h6>
+            </div>
+            <div class="card-body">
+                <!-- Vista previa del plano -->
+                <div class="text-center mb-3">
+                    <img src="{{ plan.image.url }}" alt="{{ plan.name }}" class="preview-image">
+                    <p class="small text-muted mt-2 mb-0"><strong>{{ plan.name }}</strong></p>
+                </div>
+                
+                <div class="alert alert-info small mb-3">
+                    <i class="bi bi-lightbulb-fill"></i>
+                    <strong>¿Cómo funciona?</strong>
+                    <ol class="mb-0 mt-1">
+                        <li>Navega en el mapa a la zona deseada</li>
+                        <li>Haz <strong>clic</strong> donde quieres ubicar el plano</li>
+                        <li>Se colocará un marcador en ese punto</li>
+                        <li>Confirma la ubicación para continuar</li>
+                    </ol>
+                </div>
+
+                <div id="selected-location" class="alert alert-success d-none small">
+                    <strong><i class="bi bi-check-circle-fill"></i> Ubicación seleccionada:</strong><br>
+                    <span id="coords-display"></span>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button id="confirm-btn" class="btn btn-success" disabled>
+                        <i class="bi bi-check-lg"></i> Confirmar y Continuar
+                    </button>
+                    <button id="clear-btn" class="btn btn-warning" disabled>
+                        <i class="bi bi-x-circle"></i> Limpiar Selección
+                    </button>
+                    <a href="{% url 'plan_list' %}" class="btn btn-secondary">
+                        <i class="bi bi-arrow-left"></i> Cancelar
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <div class="row mb-3">
+        <div class="col-lg-8">
+            <h3>
+                <i class="bi bi-pin-map-fill"></i> Seleccionar Ubicación Preliminar
+            </h3>
+            <p class="text-muted">
+                Haz clic en el mapa donde deseas ubicar el plano "{{ plan.name }}"
+            </p>
+        </div>
+    </div>
+
+    <!-- Mapa -->
+    <div class="row">
+        <div class="col">
+            <div id="map" class="rounded shadow"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let selectedMarker = null;
+    let selectedCoords = null;
+    
+    // Inicializar mapa (centrado en Lima, Perú)
+    const map = L.map('map').setView([-12.0464, -77.0428], 13);
+    
+    // Capa base
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 19
+    }).addTo(map);
+    
+    // Control de escala
+    L.control.scale({ imperial: false, metric: true }).addTo(map);
+    
+    // Instrucciones iniciales
+    const initialPopup = L.popup()
+        .setLatLng([-12.0464, -77.0428])
+        .setContent(`
+            <div class="text-center p-2">
+                <i class="bi bi-cursor-fill" style="font-size: 2rem; color: #0d6efd;"></i><br>
+                <strong>Haz clic en el mapa</strong><br>
+                <small class="text-muted">para seleccionar la ubicación del plano</small>
+            </div>
+        `)
+        .openOn(map);
+    
+    // Evento de clic en el mapa
+    map.on('click', function(e) {
+        const lat = e.latlng.lat;
+        const lon = e.latlng.lng;
+        
+        // Cerrar popup inicial
+        map.closePopup();
+        
+        // Remover marcador anterior si existe
+        if (selectedMarker) {
+            map.removeLayer(selectedMarker);
+        }
+        
+        // Crear nuevo marcador
+        selectedMarker = L.marker([lat, lon], {
+            icon: L.icon({
+                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+                shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+                iconSize: [25, 41],
+                iconAnchor: [12, 41],
+                popupAnchor: [1, -34],
+                shadowSize: [41, 41]
+            })
+        }).addTo(map);
+        
+        selectedMarker.bindPopup(`
+            <div class="text-center">
+                <strong><i class="bi bi-geo-alt-fill text-success"></i> Ubicación seleccionada</strong><br>
+                <small>${lat.toFixed(6)}, ${lon.toFixed(6)}</small>
+            </div>
+        `).openPopup();
+        
+        // Guardar coordenadas
+        selectedCoords = { lat: lat, lon: lon };
+        
+        // Actualizar UI
+        document.getElementById('coords-display').textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+        document.getElementById('selected-location').classList.remove('d-none');
+        document.getElementById('confirm-btn').disabled = false;
+        document.getElementById('clear-btn').disabled = false;
+    });
+    
+    // Botón limpiar
+    document.getElementById('clear-btn').addEventListener('click', function() {
+        if (selectedMarker) {
+            map.removeLayer(selectedMarker);
+            selectedMarker = null;
+            selectedCoords = null;
+        }
+        
+        document.getElementById('selected-location').classList.add('d-none');
+        document.getElementById('confirm-btn').disabled = true;
+        this.disabled = true;
+    });
+    
+    // Botón confirmar
+    document.getElementById('confirm-btn').addEventListener('click', function() {
+        if (!selectedCoords) {
+            alert('Por favor selecciona una ubicación en el mapa');
+            return;
+        }
+        
+        const btn = this;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Procesando...';
+        
+        // Enviar coordenadas al servidor
+        fetch('{% url "select_plan_location" plan.pk %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify(selectedCoords)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Redirigir a la vista de georreferenciación
+                window.location.href = data.redirect_url;
+            } else {
+                alert('Error: ' + data.error);
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-check-lg"></i> Confirmar y Continuar';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error al procesar la ubicación: ' + error);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check-lg"></i> Confirmar y Continuar';
+        });
+    });
+</script>
+{% endblock %}

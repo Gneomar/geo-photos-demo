@@ -1,0 +1,207 @@
+{% extends 'home/base.html' %}
+
+{% block title %}Mapa Principal - GeoPhotos{% endblock %}
+
+{% block extra_css %}
+<style>
+    #map {
+        height: calc(100vh - 200px);
+        min-height: 600px;
+        width: 100%;
+    }
+    .leaflet-popup-content {
+        text-align: center;
+    }
+    .legend {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        z-index: 1000;
+        background: white;
+        padding: 15px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid my-4">
+    <!-- Header -->
+    <div class="row mb-3">
+        <div class="col-md-8">
+            <h2><i class="bi bi-map-fill"></i> Mapa Interactivo</h2>
+            <p class="text-muted">Visualiza todas las fotos con GPS y planos georreferenciados</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <a href="{% url 'upload_photo' %}" class="btn btn-primary btn-sm me-2">
+                <i class="bi bi-image"></i> Subir Foto
+            </a>
+            <a href="{% url 'upload_plan' %}" class="btn btn-success btn-sm">
+                <i class="bi bi-diagram-3"></i> Subir Plano
+            </a>
+        </div>
+    </div>
+
+    <!-- Mapa -->
+    <div class="row">
+        <div class="col">
+            <div id="map" class="rounded shadow"></div>
+        </div>
+    </div>
+
+    <!-- Leyenda -->
+    <div class="legend">
+        <h6 class="mb-2"><i class="bi bi-info-circle-fill"></i> Leyenda</h6>
+        <div class="mb-1">
+            <i class="bi bi-geo-alt-fill text-primary"></i> Fotos con GPS
+        </div>
+        <div>
+            <i class="bi bi-square-fill text-success opacity-50"></i> Planos georreferenciados
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Datos de fotos y planos
+    const photosData = {{ photos_json|safe }};
+    const plansData = {{ plans_json|safe }};
+    
+    // Inicializar mapa (centrado en Lima, Perú)
+    const map = L.map('map').setView([-12.0464, -77.0428], 12);
+    
+    // Capa base
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 19
+    }).addTo(map);
+    
+    // Crear grupo de marcadores para fotos
+    const markersGroup = L.layerGroup().addTo(map);
+    
+    // Agregar marcadores de fotos
+    if (photosData.length > 0) {
+        const bounds = [];
+        
+        photosData.forEach(photo => {
+            const marker = L.marker([photo.lat, photo.lon], {
+                icon: L.icon({
+                    iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png',
+                    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+                    iconSize: [25, 41],
+                    iconAnchor: [12, 41],
+                    popupAnchor: [1, -34],
+                    shadowSize: [41, 41]
+                })
+            });
+            
+            // Popup con información
+            marker.bindPopup(`
+                <div style="min-width: 200px;">
+                    <img src="${photo.thumbnail_url}" 
+                         style="width: 100%; max-width: 200px; height: auto; border-radius: 5px;" 
+                         alt="Foto ${photo.id}">
+                    <div class="mt-2">
+                        <strong>Foto #${photo.id}</strong><br>
+                        <small><i class="bi bi-geo-alt"></i> ${photo.lat.toFixed(6)}, ${photo.lon.toFixed(6)}</small><br>
+                        <small><i class="bi bi-calendar"></i> ${photo.capture_date}</small>
+                    </div>
+                    <a href="/photos/${photo.id}/" class="btn btn-sm btn-primary mt-2 w-100">
+                        <i class="bi bi-eye"></i> Ver Detalles
+                    </a>
+                </div>
+            `);
+            
+            marker.addTo(markersGroup);
+            bounds.push([photo.lat, photo.lon]);
+        });
+        
+        // Ajustar vista a todos los marcadores
+        if (bounds.length > 0) {
+            map.fitBounds(bounds, { padding: [50, 50] });
+        }
+    }
+    
+    // Agregar planos georreferenciados
+    if (plansData.length > 0) {
+        plansData.forEach(plan => {
+            // Calcular bounds del plano
+            const lats = plan.corners.map(c => c[0]);
+            const lngs = plan.corners.map(c => c[1]);
+            const bounds = [
+                [Math.max(...lats), Math.min(...lngs)],
+                [Math.min(...lats), Math.max(...lngs)]
+            ];
+            
+            // Crear overlay de imagen
+            const overlay = L.imageOverlay(plan.image_url, bounds, {
+                opacity: 0.7,
+                interactive: true
+            }).addTo(map);
+            
+            // Crear polígono para detectar clics y mostrar área
+            const polygon = L.polygon(plan.corners.map(c => [c[0], c[1]]), {
+                color: '#28a745',
+                fillOpacity: 0.05,
+                weight: 3,
+                dashArray: '5, 10'
+            }).addTo(map);
+            
+            // Popup para el plano
+            const popupContent = `
+                <div class="text-center">
+                    <strong><i class="bi bi-diagram-3"></i> ${plan.name}</strong><br>
+                    <small class="text-muted">Plano georreferenciado</small><br>
+                    <a href="/plans/${plan.id}/georeference/" class="btn btn-sm btn-success mt-2">
+                        <i class="bi bi-geo-fill"></i> Re-georreferenciar
+                    </a>
+                </div>
+            `;
+            
+            polygon.bindPopup(popupContent);
+            overlay.on('click', () => {
+                polygon.openPopup();
+            });
+        });
+    }
+    
+    // Control de capas (opcional)
+    const baseMaps = {
+        "OpenStreetMap": L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'),
+        "Satellite": L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri'
+        })
+    };
+    
+    const overlayMaps = {
+        "Fotos": markersGroup
+    };
+    
+    L.control.layers(baseMaps, overlayMaps, { position: 'topleft' }).addTo(map);
+    
+    // Control de escala
+    L.control.scale({ imperial: false, metric: true }).addTo(map);
+    
+    // Mensaje si no hay datos
+    if (photosData.length === 0 && plansData.length === 0) {
+        L.popup()
+            .setLatLng([-12.0464, -77.0428])
+            .setContent(`
+                <div class="text-center p-3">
+                    <i class="bi bi-info-circle-fill text-info" style="font-size: 2rem;"></i><br>
+                    <strong>No hay datos para mostrar</strong><br>
+                    <small class="text-muted">Sube fotos o planos para verlos en el mapa</small><br>
+                    <a href="/photos/upload/" class="btn btn-sm btn-primary mt-2 me-1">
+                        <i class="bi bi-image"></i> Subir Foto
+                    </a>
+                    <a href="/plans/upload/" class="btn btn-sm btn-success mt-2">
+                        <i class="bi bi-diagram-3"></i> Subir Plano
+                    </a>
+                </div>
+            `)
+            .openOn(map);
+    }
+</script>
+{% endblock %}

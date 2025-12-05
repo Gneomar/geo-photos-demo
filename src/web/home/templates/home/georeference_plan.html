@@ -1,0 +1,207 @@
+{% extends 'home/base.html' %}
+
+{% block title %}Georreferenciar Plano - {{ plan.name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    #map {
+        height: 600px;
+        width: 100%;
+    }
+    .instructions {
+        position: fixed;
+        top: 80px;
+        right: 20px;
+        z-index: 1000;
+        max-width: 300px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid my-4">
+    <!-- Instrucciones -->
+    <div class="instructions">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h6 class="mb-0"><i class="bi bi-info-circle-fill"></i> Instrucciones</h6>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info small mb-3">
+                    <strong>📍 Cómo funciona:</strong>
+                    <ol class="mb-0 mt-2">
+                        <li>Verás la imagen del plano sobre el mapa</li>
+                        <li>Hay 4 marcadores de colores en las esquinas</li>
+                        <li><strong>Arrastra cada marcador</strong> para ajustar los vértices</li>
+                        <li>La imagen se ajustará automáticamente</li>
+                        <li>Guarda cuando esté bien posicionado</li>
+                    </ol>
+                </div>
+                
+                <div class="mb-3">
+                    <strong>Marcadores:</strong><br>
+                    <small>
+                        🔴 Rojo - Superior Izquierdo<br>
+                        🔵 Azul - Superior Derecho<br>
+                        🟢 Verde - Inferior Derecho<br>
+                        🟠 Naranja - Inferior Izquierdo
+                    </small>
+                </div>
+                <hr>
+                <div class="d-grid gap-2">
+                    <button id="save-btn" class="btn btn-success btn-sm">
+                        <i class="bi bi-save"></i> Guardar Georreferenciación
+                    </button>
+                    <a href="{% url 'plan_list' %}" class="btn btn-secondary btn-sm">
+                        <i class="bi bi-arrow-left"></i> Cancelar
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <div class="row mb-3">
+        <div class="col">
+            <h3><i class="bi bi-geo-fill"></i> Georreferenciar: {{ plan.name }}</h3>
+            <p class="text-muted">Ajusta la posición del plano arrastrando sus vértices sobre el mapa</p>
+        </div>
+    </div>
+
+    <!-- Mapa -->
+    <div class="row">
+        <div class="col">
+            <div id="map"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet-editable@1.2.0/src/Leaflet.Editable.js"></script>
+<script>
+    // Obtener datos del plano
+    const planData = {{ plan_json|safe }};
+    console.log('Plan data:', planData);
+    
+    // Inicializar mapa con editable
+    const map = L.map('map', {
+        editable: true
+    }).setView([planData.corners[0][0], planData.corners[0][1]], 17);
+    
+    // Capa base
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 19
+    }).addTo(map);
+    
+    // Crear un polígono editable con las coordenadas de los vértices
+    const imageOverlay = L.imageOverlay(planData.image_url, [
+        [planData.corners[0], planData.corners[2]]  // bounds: [[lat_norte, lon_oeste], [lat_sur, lon_este]]
+    ]).addTo(map);
+    
+    // Crear marcadores arrastrables para cada vértice
+    const markers = [];
+    const markerLabels = ['Superior Izquierdo', 'Superior Derecho', 'Inferior Derecho', 'Inferior Izquierdo'];
+    const markerColors = ['red', 'blue', 'green', 'orange'];
+    
+    planData.corners.forEach((corner, index) => {
+        const marker = L.marker([corner[0], corner[1]], {
+            draggable: true,
+            icon: L.icon({
+                iconUrl: `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-${markerColors[index]}.png`,
+                shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+                iconSize: [25, 41],
+                iconAnchor: [12, 41],
+                popupAnchor: [1, -34],
+                shadowSize: [41, 41]
+            })
+        }).addTo(map);
+        
+        marker.bindPopup(`<strong>Vértice ${index + 1}</strong><br>${markerLabels[index]}`);
+        
+        // Actualizar overlay cuando se mueve un marcador
+        marker.on('drag', updateOverlay);
+        marker.on('dragend', updateOverlay);
+        
+        markers.push(marker);
+    });
+    
+    // Crear polígono visual
+    const polygon = L.polygon(planData.corners.map(c => [c[0], c[1]]), {
+        color: '#3388ff',
+        weight: 2,
+        fillOpacity: 0.1
+    }).addTo(map);
+    
+    function updateOverlay() {
+        // Obtener posiciones actuales de los marcadores
+        const newCorners = markers.map(m => m.getLatLng());
+        
+        // Calcular bounds
+        const lats = newCorners.map(c => c.lat);
+        const lngs = newCorners.map(c => c.lng);
+        const bounds = [
+            [Math.max(...lats), Math.min(...lngs)],
+            [Math.min(...lats), Math.max(...lngs)]
+        ];
+        
+        // Actualizar overlay
+        imageOverlay.setBounds(bounds);
+        
+        // Actualizar polígono
+        polygon.setLatLngs(newCorners);
+    }
+    
+    // Ajustar vista inicial
+    setTimeout(() => {
+        const bounds = L.latLngBounds(planData.corners.map(c => [c[0], c[1]]));
+        map.fitBounds(bounds, { padding: [50, 50] });
+    }, 300);
+    
+    // Guardar coordenadas
+    document.getElementById('save-btn').addEventListener('click', function() {
+        const btn = this;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Guardando...';
+        
+        // Obtener coordenadas actuales de los marcadores
+        const cornersArray = markers.map(marker => {
+            const latLng = marker.getLatLng();
+            return [latLng.lat, latLng.lng];
+        });
+        
+        console.log('Guardando coordenadas:', cornersArray);
+        
+        // Enviar al servidor
+        fetch('{% url "save_plan_coordinates" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({
+                plan_id: planData.id,
+                corners: cornersArray
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('✅ Georreferenciación guardada correctamente');
+                window.location.href = '{% url "plan_list" %}';
+            } else {
+                alert('❌ Error: ' + data.error);
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-save"></i> Guardar Georreferenciación';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('❌ Error al guardar: ' + error);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-save"></i> Guardar Georreferenciación';
+        });
+    });
+</script>
+{% endblock %}

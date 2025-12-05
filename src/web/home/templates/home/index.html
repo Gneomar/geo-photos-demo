@@ -1,0 +1,154 @@
+{% extends 'home/base.html' %}
+
+{% block title %}Inicio - GeoPhotos{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <!-- Hero Section -->
+    <div class="row mb-5">
+        <div class="col-12 text-center">
+            <h1 class="display-4 mb-3">
+                <i class="bi bi-geo-alt-fill text-primary"></i> 
+                Bienvenido a GeoPhotos
+            </h1>
+            <p class="lead text-muted">
+                Sistema completo de gestión de fotos con GPS y planos georreferenciados
+            </p>
+        </div>
+    </div>
+
+    <!-- Estadísticas -->
+    <div class="row mb-5">
+        <div class="col-md-4 mb-3">
+            <div class="card stat-card card-hover h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-2">Total de Fotos</h6>
+                            <h2 class="mb-0">{{ photos_count }}</h2>
+                        </div>
+                        <i class="bi bi-images display-4 text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card stat-card card-hover h-100" style="border-left-color: #198754;">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-2">Fotos con GPS</h6>
+                            <h2 class="mb-0">{{ photos_with_gps }}</h2>
+                        </div>
+                        <i class="bi bi-pin-map-fill display-4 text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card stat-card card-hover h-100" style="border-left-color: #dc3545;">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-2">Planos</h6>
+                            <h2 class="mb-0">{{ plans_count }}</h2>
+                        </div>
+                        <i class="bi bi-diagram-3-fill display-4 text-danger"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Acciones Rápidas -->
+    <div class="row mb-5">
+        <div class="col-12">
+            <h3 class="mb-4"><i class="bi bi-lightning-fill"></i> Acciones Rápidas</h3>
+        </div>
+        <div class="col-md-3 mb-3">
+            <a href="{% url 'upload_photo' %}" class="text-decoration-none">
+                <div class="card card-hover h-100 text-center">
+                    <div class="card-body text-center">
+                        <i class="bi bi-camera-fill mb-3" style="font-size: 3rem; color: #0d6efd;"></i>
+                        <h5 class="card-title">Subir Fotos</h5>
+                        <p class="card-text">Sube tus fotos con GPS y visualízalas en el mapa</p>
+                        <div class="d-grid gap-2">
+                            <a href="{% url 'upload_photo' %}" class="btn btn-primary">
+                                <i class="bi bi-upload"></i> Subir Foto
+                            </a>
+                            <a href="{% url 'upload_multiple_photos' %}" class="btn btn-outline-primary">
+                                <i class="bi bi-images"></i> Subir Múltiples
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-3 mb-3">
+            <a href="{% url 'upload_plan' %}" class="text-decoration-none">
+                <div class="card card-hover h-100 text-center">
+                    <div class="card-body">
+                        <i class="bi bi-file-earmark-arrow-up-fill display-1 text-success mb-3"></i>
+                        <h5 class="card-title">Subir Plano</h5>
+                        <p class="card-text text-muted">Cargar y georreferenciar plano</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-3 mb-3">
+            <a href="{% url 'map' %}" class="text-decoration-none">
+                <div class="card card-hover h-100 text-center">
+                    <div class="card-body">
+                        <i class="bi bi-map-fill display-1 text-info mb-3"></i>
+                        <h5 class="card-title">Ver Mapa</h5>
+                        <p class="card-text text-muted">Visualizar fotos y planos</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-3 mb-3">
+            <a href="{% url 'photo_gallery' %}" class="text-decoration-none">
+                <div class="card card-hover h-100 text-center">
+                    <div class="card-body">
+                        <i class="bi bi-grid-3x3-gap-fill display-1 text-warning mb-3"></i>
+                        <h5 class="card-title">Galería</h5>
+                        <p class="card-text text-muted">Ver todas las fotos</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Fotos Recientes -->
+    {% if recent_photos %}
+    <div class="row">
+        <div class="col-12">
+            <h3 class="mb-4"><i class="bi bi-clock-history"></i> Fotos Recientes</h3>
+        </div>
+        {% for photo in recent_photos %}
+        <div class="col-md-4 col-lg-2 mb-3">
+            <a href="{% url 'photo_detail' photo.pk %}" class="text-decoration-none">
+                <div class="card card-hover">
+                    {% if photo.thumbnail %}
+                    <img src="{{ photo.thumbnail.url }}" class="card-img-top" alt="Foto {{ photo.id }}">
+                    {% else %}
+                    <img src="{{ photo.image.url }}" class="card-img-top" alt="Foto {{ photo.id }}" style="height: 200px; object-fit: cover;">
+                    {% endif %}
+                    <div class="card-body p-2">
+                        <small class="text-muted">
+                            {% if photo.has_gps %}
+                            <i class="bi bi-geo-alt-fill text-success"></i>
+                            {% else %}
+                            <i class="bi bi-geo-alt text-muted"></i>
+                            {% endif %}
+                            Foto #{{ photo.id }}
+                        </small>
+                    </div>
+                </div>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

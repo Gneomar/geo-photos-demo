@@ -1,0 +1,99 @@
+{% extends 'home/base.html' %}
+
+{% block title %}Subir Foto - GeoPhotos{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="bi bi-cloud-upload-fill"></i> Subir Foto con GPS
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <strong>Importante:</strong> El sistema extraerá automáticamente las coordenadas GPS 
+                        desde los metadatos EXIF de la foto. Asegúrate de que la foto tenga GPS activado.
+                    </div>
+
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        
+                        <div class="mb-4">
+                            <label for="photo" class="form-label">
+                                <i class="bi bi-image-fill"></i> Seleccionar Foto
+                            </label>
+                            <input type="file" 
+                                   class="form-control" 
+                                   id="photo" 
+                                   name="photo" 
+                                   accept=".jpg,.jpeg,.png"
+                                   required>
+                            <div class="form-text">
+                                Formatos permitidos: JPG, JPEG, PNG
+                            </div>
+                        </div>
+
+                        <!-- Preview -->
+                        <div id="preview" class="mb-3 text-center d-none">
+                            <img id="preview-img" src="" alt="Vista previa" class="img-fluid rounded" style="max-height: 300px;">
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="bi bi-upload"></i> Subir Foto
+                            </button>
+                            <a href="{% url 'index' %}" class="btn btn-secondary">
+                                <i class="bi bi-arrow-left"></i> Cancelar
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Características -->
+            <div class="mt-4">
+                <h5><i class="bi bi-star-fill text-warning"></i> ¿Qué hace este sistema?</h5>
+                <ul class="list-group">
+                    <li class="list-group-item">
+                        <i class="bi bi-check-circle-fill text-success"></i>
+                        Extrae automáticamente latitud y longitud del EXIF GPS
+                    </li>
+                    <li class="list-group-item">
+                        <i class="bi bi-check-circle-fill text-success"></i>
+                        Obtiene la fecha de captura de la foto
+                    </li>
+                    <li class="list-group-item">
+                        <i class="bi bi-check-circle-fill text-success"></i>
+                        Genera miniaturas automáticamente
+                    </li>
+                    <li class="list-group-item">
+                        <i class="bi bi-check-circle-fill text-success"></i>
+                        Muestra advertencia si no hay GPS en la foto
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Vista previa de imagen
+    document.getElementById('photo').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('preview-img').src = e.target.result;
+                document.getElementById('preview').classList.remove('d-none');
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+</script>
+{% endblock %}

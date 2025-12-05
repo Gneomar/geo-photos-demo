@@ -1,0 +1,381 @@
+{% extends 'home/base.html' %}
+
+{% block title %}Subir Múltiples Fotos{% endblock %}
+
+{% block extra_css %}
+<style>
+    .upload-area {
+        border: 3px dashed #0d6efd;
+        border-radius: 15px;
+        padding: 60px 20px;
+        text-align: center;
+        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        transition: all 0.3s ease;
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .upload-area:hover {
+        border-color: #0a58ca;
+        background: linear-gradient(135deg, #e9ecef 0%, #dee2e6 100%);
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(13, 110, 253, 0.2);
+    }
+    
+    .upload-area.dragover {
+        border-color: #198754;
+        background: linear-gradient(135deg, #d1e7dd 0%, #badbcc 100%);
+        transform: scale(1.02);
+    }
+    
+    .upload-icon {
+        font-size: 4rem;
+        color: #0d6efd;
+        margin-bottom: 20px;
+    }
+    
+    .file-input {
+        display: none;
+    }
+    
+    .preview-container {
+        max-height: 400px;
+        overflow-y: auto;
+        margin-top: 20px;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 10px;
+    }
+    
+    .preview-item {
+        display: flex;
+        align-items: center;
+        padding: 10px;
+        margin-bottom: 10px;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        transition: all 0.2s ease;
+    }
+    
+    .preview-item:hover {
+        transform: translateX(5px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+    }
+    
+    .preview-img {
+        width: 60px;
+        height: 60px;
+        object-fit: cover;
+        border-radius: 5px;
+        margin-right: 15px;
+    }
+    
+    .preview-info {
+        flex-grow: 1;
+    }
+    
+    .preview-name {
+        font-weight: 600;
+        color: #212529;
+        margin-bottom: 2px;
+    }
+    
+    .preview-size {
+        font-size: 0.85rem;
+        color: #6c757d;
+    }
+    
+    .remove-btn {
+        background: #dc3545;
+        color: white;
+        border: none;
+        border-radius: 50%;
+        width: 30px;
+        height: 30px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    
+    .remove-btn:hover {
+        background: #bb2d3b;
+        transform: rotate(90deg);
+    }
+    
+    .stats-card {
+        background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);
+        color: white;
+        border-radius: 10px;
+        padding: 15px;
+        margin-bottom: 20px;
+    }
+    
+    .progress-bar-custom {
+        height: 25px;
+        border-radius: 12px;
+        font-size: 0.9rem;
+        font-weight: 600;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col">
+            <h2 class="mb-2">
+                <i class="bi bi-images"></i> Subir Múltiples Fotos
+            </h2>
+            <p class="text-muted">
+                Selecciona o arrastra múltiples fotos para subirlas todas a la vez
+            </p>
+        </div>
+    </div>
+
+    <!-- Formulario -->
+    <form method="post" enctype="multipart/form-data" id="uploadForm">
+        {% csrf_token %}
+        
+        <!-- Área de subida -->
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="upload-area" id="uploadArea">
+                    <input type="file" 
+                           name="photos" 
+                           id="fileInput" 
+                           class="file-input" 
+                           multiple 
+                           accept="image/jpeg,image/jpg,image/png">
+                    
+                    <div class="upload-content">
+                        <i class="bi bi-cloud-arrow-up upload-icon"></i>
+                        <h4>Arrastra fotos aquí</h4>
+                        <p class="text-muted mb-3">o</p>
+                        <button type="button" class="btn btn-primary btn-lg" id="selectBtn">
+                            <i class="bi bi-folder2-open"></i> Seleccionar Archivos
+                        </button>
+                        <p class="text-muted mt-3 small">
+                            Formatos permitidos: JPG, JPEG, PNG<br>
+                            Puedes seleccionar múltiples archivos
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Preview de archivos seleccionados -->
+                <div id="previewContainer" class="preview-container d-none">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="mb-0">
+                            <i class="bi bi-card-image"></i> Archivos Seleccionados
+                        </h5>
+                        <button type="button" class="btn btn-sm btn-outline-danger" id="clearAllBtn">
+                            <i class="bi bi-trash"></i> Limpiar Todo
+                        </button>
+                    </div>
+                    <div id="previewList"></div>
+                </div>
+            </div>
+
+            <!-- Panel de información -->
+            <div class="col-lg-4">
+                <!-- Estadísticas -->
+                <div class="stats-card">
+                    <h6 class="mb-3">
+                        <i class="bi bi-info-circle-fill"></i> Resumen
+                    </h6>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Archivos seleccionados:</span>
+                        <strong id="fileCount">0</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Tamaño total:</span>
+                        <strong id="totalSize">0 MB</strong>
+                    </div>
+                    <hr style="border-color: rgba(255,255,255,0.3);">
+                    <div class="small">
+                        <i class="bi bi-check-circle"></i> Extracción automática de GPS<br>
+                        <i class="bi bi-check-circle"></i> Generación de miniaturas<br>
+                        <i class="bi bi-check-circle"></i> Fecha de captura
+                    </div>
+                </div>
+
+                <!-- Información adicional -->
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h6 class="card-title">
+                            <i class="bi bi-lightbulb-fill text-warning"></i> Consejos
+                        </h6>
+                        <ul class="small mb-0">
+                            <li>Las fotos con GPS se mostrarán en el mapa</li>
+                            <li>Puedes subir hasta 50 fotos a la vez</li>
+                            <li>Se generarán miniaturas automáticamente</li>
+                            <li>Formatos: JPG, JPEG, PNG</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Botones de acción -->
+                <div class="d-grid gap-2 mt-3">
+                    <button type="submit" class="btn btn-success btn-lg" id="submitBtn" disabled>
+                        <i class="bi bi-upload"></i> Subir Fotos
+                    </button>
+                    <a href="{% url 'photo_list' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> Cancelar
+                    </a>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let selectedFiles = [];
+    
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const selectBtn = document.getElementById('selectBtn');
+    const previewContainer = document.getElementById('previewContainer');
+    const previewList = document.getElementById('previewList');
+    const submitBtn = document.getElementById('submitBtn');
+    const clearAllBtn = document.getElementById('clearAllBtn');
+    const fileCount = document.getElementById('fileCount');
+    const totalSize = document.getElementById('totalSize');
+    
+    // Eventos de clic
+    selectBtn.addEventListener('click', () => fileInput.click());
+    uploadArea.addEventListener('click', (e) => {
+        if (e.target === uploadArea || e.target.closest('.upload-content')) {
+            fileInput.click();
+        }
+    });
+    
+    // Drag and drop
+    uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadArea.classList.add('dragover');
+    });
+    
+    uploadArea.addEventListener('dragleave', () => {
+        uploadArea.classList.remove('dragover');
+    });
+    
+    uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+        
+        const files = Array.from(e.dataTransfer.files);
+        handleFiles(files);
+    });
+    
+    // Selección de archivos
+    fileInput.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files);
+        handleFiles(files);
+    });
+    
+    // Limpiar todo
+    clearAllBtn.addEventListener('click', () => {
+        selectedFiles = [];
+        updateUI();
+    });
+    
+    function handleFiles(files) {
+        // Filtrar solo imágenes
+        const imageFiles = files.filter(file => {
+            const ext = file.name.split('.').pop().toLowerCase();
+            return ['jpg', 'jpeg', 'png'].includes(ext);
+        });
+        
+        if (imageFiles.length === 0) {
+            alert('⚠️ Por favor selecciona archivos de imagen válidos (JPG, JPEG, PNG)');
+            return;
+        }
+        
+        // Limitar a 50 archivos
+        if (selectedFiles.length + imageFiles.length > 50) {
+            alert('⚠️ Máximo 50 archivos permitidos. Seleccionaste: ' + (selectedFiles.length + imageFiles.length));
+            return;
+        }
+        
+        // Agregar archivos
+        selectedFiles = selectedFiles.concat(imageFiles);
+        updateUI();
+    }
+    
+    function updateUI() {
+        if (selectedFiles.length === 0) {
+            previewContainer.classList.add('d-none');
+            submitBtn.disabled = true;
+            fileCount.textContent = '0';
+            totalSize.textContent = '0 MB';
+            return;
+        }
+        
+        previewContainer.classList.remove('d-none');
+        submitBtn.disabled = false;
+        
+        // Actualizar contadores
+        fileCount.textContent = selectedFiles.length;
+        const total = selectedFiles.reduce((sum, file) => sum + file.size, 0);
+        totalSize.textContent = (total / (1024 * 1024)).toFixed(2) + ' MB';
+        
+        // Renderizar previews
+        previewList.innerHTML = '';
+        selectedFiles.forEach((file, index) => {
+            const preview = createPreview(file, index);
+            previewList.appendChild(preview);
+        });
+        
+        // Actualizar input de archivos
+        const dataTransfer = new DataTransfer();
+        selectedFiles.forEach(file => dataTransfer.items.add(file));
+        fileInput.files = dataTransfer.files;
+    }
+    
+    function createPreview(file, index) {
+        const div = document.createElement('div');
+        div.className = 'preview-item';
+        
+        // Crear URL de preview
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = div.querySelector('.preview-img');
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+        
+        div.innerHTML = `
+            <img src="" alt="Preview" class="preview-img">
+            <div class="preview-info">
+                <div class="preview-name">${file.name}</div>
+                <div class="preview-size">${(file.size / 1024).toFixed(2)} KB</div>
+            </div>
+            <button type="button" class="remove-btn" onclick="removeFile(${index})">
+                <i class="bi bi-x"></i>
+            </button>
+        `;
+        
+        return div;
+    }
+    
+    window.removeFile = function(index) {
+        selectedFiles.splice(index, 1);
+        updateUI();
+    };
+    
+    // Validación antes de enviar
+    document.getElementById('uploadForm').addEventListener('submit', function(e) {
+        if (selectedFiles.length === 0) {
+            e.preventDefault();
+            alert('⚠️ Por favor selecciona al menos una foto');
+            return;
+        }
+        
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> Subiendo...';
+    });
+</script>
+{% endblock %}

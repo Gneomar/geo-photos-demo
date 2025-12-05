@@ -1,0 +1,145 @@
+{% extends 'home/base.html' %}
+
+{% block title %}Foto #{{ photo.id }} - GeoPhotos{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="row">
+        <!-- Imagen -->
+        <div class="col-lg-8 mb-4">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="bi bi-image-fill"></i> Foto #{{ photo.id }}
+                    </h5>
+                    <span class="badge bg-light text-dark">
+                        {{ photo.uploaded_at|date:"d/m/Y H:i" }}
+                    </span>
+                </div>
+                <div class="card-body text-center p-0">
+                    <img src="{{ photo.image.url }}" class="img-fluid" alt="Foto {{ photo.id }}">
+                </div>
+            </div>
+        </div>
+
+        <!-- Información -->
+        <div class="col-lg-4">
+            <div class="card shadow mb-3">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-info-circle-fill"></i> Información
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-sm">
+                        <tr>
+                            <th><i class="bi bi-hash"></i> ID:</th>
+                            <td>{{ photo.id }}</td>
+                        </tr>
+                        <tr>
+                            <th><i class="bi bi-calendar"></i> Subida:</th>
+                            <td>{{ photo.uploaded_at|date:"d/m/Y H:i" }}</td>
+                        </tr>
+                        {% if photo.capture_date %}
+                        <tr>
+                            <th><i class="bi bi-camera"></i> Captura:</th>
+                            <td>{{ photo.capture_date|date:"d/m/Y H:i" }}</td>
+                        </tr>
+                        {% endif %}
+                    </table>
+                </div>
+            </div>
+
+            <div class="card shadow mb-3">
+                <div class="card-header {% if photo.has_gps %}bg-success{% else %}bg-warning{% endif %} text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-geo-alt-fill"></i> Coordenadas GPS
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if photo.has_gps %}
+                    <table class="table table-sm mb-3">
+                        <tr>
+                            <th><i class="bi bi-arrow-up-circle"></i> Latitud:</th>
+                            <td>{{ photo.latitude|floatformat:6 }}</td>
+                        </tr>
+                        <tr>
+                            <th><i class="bi bi-arrow-right-circle"></i> Longitud:</th>
+                            <td>{{ photo.longitude|floatformat:6 }}</td>
+                        </tr>
+                    </table>
+                    <a href="{% url 'map' %}" class="btn btn-success btn-sm w-100">
+                        <i class="bi bi-map"></i> Ver en Mapa
+                    </a>
+                    <a href="https://www.google.com/maps?q={{ photo.latitude }},{{ photo.longitude }}" 
+                       target="_blank" 
+                       class="btn btn-outline-primary btn-sm w-100 mt-2">
+                        <i class="bi bi-box-arrow-up-right"></i> Abrir en Google Maps
+                    </a>
+                    {% else %}
+                    <div class="alert alert-warning mb-0">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        Esta foto no contiene metadatos GPS en EXIF.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="d-grid gap-2">
+                <a href="{% url 'photo_list' %}" class="btn btn-primary">
+                    <i class="bi bi-arrow-left"></i> Volver a la Lista
+                </a>
+                <a href="{% url 'index' %}" class="btn btn-secondary">
+                    <i class="bi bi-house"></i> Ir al Inicio
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mapa de ubicación si tiene GPS -->
+    {% if photo.has_gps %}
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-pin-map-fill"></i> Ubicación en el Mapa
+                    </h5>
+                </div>
+                <div class="card-body p-0">
+                    <div id="map" style="height: 400px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if photo.has_gps %}
+<script>
+    // Inicializar mapa
+    const map = L.map('map').setView([{{ photo.latitude }}, {{ photo.longitude }}], 15);
+    
+    // Capa base OpenStreetMap
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+    
+    // Marcador de la foto
+    const marker = L.marker([{{ photo.latitude }}, {{ photo.longitude }}]).addTo(map);
+    
+    // Popup con información
+    marker.bindPopup(`
+        <div class="text-center">
+            <img src="{{ photo.thumbnail.url|default:photo.image.url }}" 
+                 style="max-width: 150px; max-height: 150px;" 
+                 class="img-fluid mb-2"><br>
+            <strong>Foto #{{ photo.id }}</strong><br>
+            <small>{{ photo.latitude|floatformat:6 }}, {{ photo.longitude|floatformat:6 }}</small>
+        </div>
+    `).openPopup();
+</script>
+{% endif %}
+{% endblock %}

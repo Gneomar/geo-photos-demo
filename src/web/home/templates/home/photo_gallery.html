@@ -1,0 +1,61 @@
+{% extends 'home/base.html' %}
+
+{% block title %}Galería de Fotos - GeoPhotos{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-grid-3x3-gap-fill"></i> Galería de Fotos</h2>
+        <a href="{% url 'upload_photo' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Subir Nueva Foto
+        </a>
+    </div>
+
+    {% if photos %}
+    <div class="row g-3">
+        {% for photo in photos %}
+        <div class="col-6 col-md-4 col-lg-3">
+            <div class="card card-hover h-100">
+                <a href="{% url 'photo_detail' photo.pk %}" class="text-decoration-none">
+                    {% if photo.thumbnail %}
+                    <img src="{{ photo.thumbnail.url }}" class="card-img-top" alt="Foto {{ photo.id }}" 
+                         style="height: 200px; object-fit: cover;">
+                    {% else %}
+                    <img src="{{ photo.image.url }}" class="card-img-top" alt="Foto {{ photo.id }}" 
+                         style="height: 200px; object-fit: cover;">
+                    {% endif %}
+                    <div class="card-body p-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-muted">
+                                <i class="bi bi-hash"></i>{{ photo.id }}
+                            </small>
+                            {% if photo.has_gps %}
+                            <small class="text-success">
+                                <i class="bi bi-geo-alt-fill"></i>
+                            </small>
+                            {% else %}
+                            <small class="text-warning">
+                                <i class="bi bi-geo-alt"></i>
+                            </small>
+                            {% endif %}
+                        </div>
+                        {% if photo.capture_date %}
+                        <small class="text-muted d-block">
+                            <i class="bi bi-calendar"></i> {{ photo.capture_date|date:"d/m/Y" }}
+                        </small>
+                        {% endif %}
+                    </div>
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="alert alert-info text-center">
+        <i class="bi bi-info-circle-fill"></i>
+        <strong>No hay fotos en la galería.</strong> 
+        <a href="{% url 'upload_photo' %}">Sube tu primera foto</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
